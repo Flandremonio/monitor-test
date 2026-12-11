@@ -1,0 +1,3 @@
+# Opcionales: mejoran la captura en segundo plano y las notificaciones
+windows-capture
+winotify

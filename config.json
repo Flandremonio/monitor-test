@@ -1,0 +1,82 @@
+{
+  "titulo_ventana": "Eterspire",
+  "metodo_captura": "auto",
+  "ruta_archivo_prueba": "capturas_prueba",
+  "intervalo_ms": 500,
+  "frames_confirmacion": 2,
+  "umbral_cambio_frame": 1.5,
+  "ancho_maximo_analisis": 1920,
+  "requerir_okay_para_agotado": true,
+  "sonido": true,
+  "notificacion_windows": true,
+  "parpadear_ventana": true,
+  "cooldown_notificacion_s": 10.0,
+  "avisar_spot_nuevo": true,
+  "avisar_interaccion": true,
+  "detectores": {
+    "spot": {
+      "habilitado": true,
+      "umbral": 0.8,
+      "roi": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "escala_min": 0.7,
+      "escala_max": 1.4,
+      "pasos_escala": 6,
+      "escala_procesamiento": 0.5,
+      "modo": "gris",
+      "max_resultados": 10
+    },
+    "interaccion": {
+      "habilitado": true,
+      "umbral": 0.8,
+      "roi": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "escala_min": 0.7,
+      "escala_max": 1.4,
+      "pasos_escala": 6,
+      "escala_procesamiento": 0.5,
+      "modo": "gris",
+      "max_resultados": 1
+    },
+    "agotado": {
+      "habilitado": true,
+      "umbral": 0.75,
+      "roi": [
+        0.1,
+        0.1,
+        0.8,
+        0.8
+      ],
+      "escala_min": 0.7,
+      "escala_max": 1.4,
+      "pasos_escala": 10,
+      "escala_procesamiento": 0.5,
+      "modo": "gris",
+      "max_resultados": 1
+    },
+    "okay": {
+      "habilitado": true,
+      "umbral": 0.8,
+      "roi": [
+        0.1,
+        0.1,
+        0.8,
+        0.8
+      ],
+      "escala_min": 0.7,
+      "escala_max": 1.4,
+      "pasos_escala": 6,
+      "escala_procesamiento": 0.5,
+      "modo": "gris",
+      "max_resultados": 1
+    }
+  }
+}
