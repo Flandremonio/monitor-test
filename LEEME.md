@@ -70,6 +70,29 @@ posible con **tu** resolución:
 
 ---
 
+## 3b. Estadísticas (base de datos local)
+
+Desde la versión 0.2 el monitor **registra lo que pasa** en una base de datos local
+(`datos/eterspire.db`, SQLite, sin instalar nada) y muestra en la interfaz un resumen de la
+**pesca de hoy**: tiempo activo, spots agotados (y por hora), cuánto dura un spot y cuánto
+tardás en encontrar el siguiente.
+
+- **Por períodos de actividad:** el contador arranca con la primera señal de pesca y se corta
+  tras **2 minutos** sin señales. El período termina en la última señal (la espera no se suma).
+  Todo lo "por hora" se divide por el tiempo realmente pescando.
+- **Tus datos están protegidos:**
+  - viven en `datos/`, que las actualizaciones no tocan y que no se sube a GitHub;
+  - los eventos son inmutables (la base rechaza modificarlos o borrarlos);
+  - las actualizaciones del esquema solo agregan, y antes de cada una se hace un respaldo
+    automático en `datos/respaldos/` (además de uno diario).
+  - **Al actualizar la herramienta, copiá los archivos nuevos encima pero nunca borres la carpeta `datos/`.**
+- **Definición de "pesca":** está en `definiciones/actividades.json` y es **provisoria**: se va
+  ajustando con lo que aprendamos del juego. Como las estadísticas se calculan desde los
+  eventos crudos, al cambiar la definición se recalcula todo el historial.
+- Resumen por consola: `py main.py --estadisticas` (hoy) o `py main.py --estadisticas 7` (7 días).
+- Para desactivar el registro: `"registrar_estadisticas": false` en `config.json`.
+- Pruebas automáticas: `py -m unittest discover -s tests -v`
+
 ## 4. Arquitectura
 
 ```
@@ -81,6 +104,15 @@ app/
   monitor.py             hilo de trabajo + máquina de estados + diagnóstico
   notificaciones.py      sonido, notificación de Windows, parpadeo en la barra de tareas
   gui.py                 INTERFAZ (Tkinter)
+  base_datos.py          DATOS: SQLite, migraciones aditivas, respaldos, eventos inmutables
+  registrador.py         convierte detecciones en eventos (aparece/desaparece) y los guarda
+  estadisticas.py        períodos de actividad y métricas, calculadas desde los eventos
+  version.py             versión de la herramienta
+definiciones/
+  actividades.json       qué cuenta como cada actividad (señales, corte de inactividad, métricas)
+datos/                   (se crea sola) eterspire.db + respaldos/  ← TUS DATOS, no borrar
+docs/                    PLAN.md (hoja de ruta), JUEGO.md (lo que aprendemos del juego)
+tests/                   pruebas automáticas
 plantillas/
   spot/  interaccion/  agotado/  okay/      imágenes de referencia (PNG)
 capturas_prueba/         capturas de ejemplo para el método "archivo" y --probar

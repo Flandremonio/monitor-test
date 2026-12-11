@@ -17,10 +17,12 @@ from tkinter.scrolledtext import ScrolledText
 import cv2
 from PIL import Image, ImageTk
 
-from . import captura
+from . import captura, estadisticas
+from .base_datos import BaseDatos
 from .config import CARPETA_LOGS, CARPETA_PLANTILLAS, DETECTORES, Config
 from .monitor import Estado, Instantanea, Monitor
 from .notificaciones import Notificador
+from .registrador import Registrador
 
 log = logging.getLogger(__name__)
 
@@ -62,7 +64,8 @@ class App:
         self.root.minsize(1100, 720)
 
         self.notificador = Notificador()
-        self.monitor = Monitor(cfg, self.notificador)
+        self.registrador = self._crear_registrador()
+        self.monitor = Monitor(cfg, self.notificador, registrador=self.registrador)
 
         self.cola_logs: queue.Queue = queue.Queue()
         self._handler = ColaLogHandler(self.cola_logs)
@@ -81,6 +84,16 @@ class App:
 
         if not captura.ES_WINDOWS:
             log.warning("No estás en Windows: solo funciona el método 'archivo' (capturas guardadas).")
+
+    def _crear_registrador(self) -> Registrador | None:
+        if not self.cfg.registrar_estadisticas:
+            log.info("Registro de estadísticas desactivado en la configuración")
+            return None
+        try:
+            return Registrador(BaseDatos(), self.cfg.frames_confirmacion)
+        except Exception:
+            log.exception("No se pudo abrir la base de datos; el monitor funciona igual, sin estadísticas")
+            return None
 
     # ================================================================== construcción
     def _construir(self) -> None:
@@ -154,7 +167,7 @@ class App:
         self.valores = {}
         filas = [("captura", "Captura:"), ("spot", "Icono de pesca:"), ("interaccion", "Tecla de interacción:"),
                  ("agotado", "Mensaje de agotado:"), ("ultima", "Última detección:"),
-                 ("rend", "Rendimiento:"), ("detalle", "Detalle:")]
+                 ("rend", "Rendimiento:"), ("detalle", "Detalle:"), ("stats", "Pesca de hoy:")]
         for i, (k, t) in enumerate(filas, start=1):
             ttk.Label(f, text=t).grid(row=i, column=0, sticky="nw")
             v = tk.Label(f, text="—", anchor="w", justify="left", wraplength=250)
@@ -471,6 +484,7 @@ class App:
         v["ultima"].config(text=inst.ultima_deteccion.strftime("%H:%M:%S") if inst.ultima_deteccion else "—")
         v["detalle"].config(text=inst.detalle or "—")
         self.lbl_avisos.config(text="\n".join(inst.avisos))
+        self._mostrar_estadisticas(inst.estadisticas)
 
         if inst.preview is not None:
             rgb = cv2.cvtColor(inst.preview, cv2.COLOR_BGR2RGB)
@@ -481,6 +495,27 @@ class App:
 
         if inst.estado in (Estado.DETENIDO,) and not self.monitor.corriendo:
             self.btn_iniciar.config(text="▶ Iniciar")
+
+    def _mostrar_estadisticas(self, est: dict | None) -> None:
+        if not est:
+            return
+        c, d = est.get("contadores", {}), est.get("duraciones", {})
+        agot = c.get("spots_agotados", {})
+        dur = d.get("duracion_de_un_spot", {})
+        bus = d.get("busqueda_de_spot_nuevo", {})
+        por_hora = agot.get("por_hora")
+        lineas = [
+            f"{'● pescando ahora' if est.get('en_curso') else '○ sin actividad'} · "
+            f"activo {estadisticas.formatear_duracion(est.get('tiempo_activo_s'))} "
+            f"en {len(est.get('periodos', []))} período(s)",
+            f"spots agotados: {agot.get('cantidad', 0)}"
+            + (f" ({por_hora:.1f}/h)" if por_hora is not None else ""),
+            f"un spot dura: {estadisticas.formatear_duracion(dur.get('promedio_s'))} · "
+            f"buscar otro: {estadisticas.formatear_duracion(bus.get('promedio_s'))}",
+        ]
+        if est.get("estado") == "provisoria":
+            lineas.append("(datos provisorios: la definición de 'pesca' todavía se está ajustando)")
+        self.valores["stats"].config(text="\n".join(lineas))
 
     # ================================================================== otros
     def _registrar_hwnd(self) -> None:

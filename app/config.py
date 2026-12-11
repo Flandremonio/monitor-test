@@ -67,6 +67,7 @@ class Config:
     cooldown_notificacion_s: float = 10.0
     avisar_spot_nuevo: bool = True
     avisar_interaccion: bool = True
+    registrar_estadisticas: bool = True   # guarda eventos en datos/eterspire.db (se lee al abrir el programa)
     detectores: dict = field(default_factory=_detectores_por_defecto)
 
     # ---------- persistencia ----------

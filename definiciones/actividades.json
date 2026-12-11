@@ -1,0 +1,23 @@
+{
+  "_ayuda": "Definición de cada actividad. Las estadísticas se recalculan desde los eventos crudos, así que cambiar esto reinterpreta TODO el historial sin perder datos. 'intervalos': pares [evento que abre, evento que cierra] durante los cuales la actividad está ocurriendo. 'puntuales': eventos instantáneos que también cuentan como actividad. 'corte_inactividad_s': segundos sin ninguna señal para cerrar el período (el período termina en la última señal, no se suma la espera). 'contadores': eventos a contar (y calcular por hora de actividad). 'duraciones': tiempo desde el primer evento A hasta el siguiente B dentro del mismo período.",
+  "pesca": {
+    "nombre": "Pesca",
+    "estado": "provisoria",
+    "notas": "Definición inicial. Se ajusta a medida que analicemos capturas reales del juego.",
+    "corte_inactividad_s": 120,
+    "intervalos": [
+      ["spot_aparecio", "spot_desaparecio"],
+      ["interaccion_aparecio", "interaccion_desaparecio"]
+    ],
+    "puntuales": ["spot_agotado"],
+    "contadores": {
+      "spots_agotados": "spot_agotado",
+      "spots_encontrados": "spot_aparecio",
+      "veces_junto_a_un_spot": "interaccion_aparecio"
+    },
+    "duraciones": {
+      "duracion_de_un_spot": ["interaccion_aparecio", "spot_agotado"],
+      "busqueda_de_spot_nuevo": ["spot_agotado", "interaccion_aparecio"]
+    }
+  }
+}

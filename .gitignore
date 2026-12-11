@@ -3,3 +3,5 @@ __pycache__/
 logs/*.log*
 capturas_prueba/resultado_*
 .venv/
+# Datos personales: estadísticas, respaldos y capturas. Nunca se suben ni se pisan al actualizar.
+datos/

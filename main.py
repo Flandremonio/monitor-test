@@ -8,6 +8,7 @@ Uso:
     python main.py                    -> abre la interfaz
     python main.py --probar CARPETA   -> analiza imágenes sueltas y guarda el resultado
                                          en CARPETA/resultado_*.png (sin interfaz)
+    python main.py --estadisticas [N] -> resumen de los últimos N días (por defecto 1) en la consola
 """
 from __future__ import annotations
 
@@ -75,9 +76,44 @@ def modo_prueba(ruta: str, cfg: Config) -> int:
     return 0
 
 
+def modo_estadisticas(dias: float) -> int:
+    """Imprime el resumen de cada actividad de los últimos N días."""
+    import time
+    from datetime import datetime
+    from app import estadisticas
+    from app.base_datos import BaseDatos, RUTA_BD
+
+    if not os.path.exists(RUTA_BD):
+        print("Todavía no hay datos (la base se crea al iniciar el monitoreo).")
+        return 0
+    bd = BaseDatos()
+    ahora = time.time()
+    desde = ahora - dias * 86400
+    fmt = estadisticas.formatear_duracion
+    print(f"Estadísticas desde {datetime.fromtimestamp(desde):%d/%m %H:%M} hasta ahora")
+    for act in estadisticas.cargar_definiciones():
+        r = estadisticas.resumen(bd, act, desde=desde, ahora=ahora)
+        if r is None:
+            continue
+        print(f"\n== {r.nombre} ({r.estado}) ==")
+        print(f"  tiempo activo: {fmt(r.tiempo_activo_s)} en {len(r.periodos)} período(s)")
+        for p in r.periodos:
+            print(f"    {datetime.fromtimestamp(p.inicio):%d/%m %H:%M:%S} → "
+                  f"{datetime.fromtimestamp(p.fin):%H:%M:%S}  ({fmt(p.duracion)})")
+        for nombre, v in r.contadores.items():
+            ph = f"  ({v['por_hora']}/h)" if v["por_hora"] is not None else ""
+            print(f"  {nombre}: {v['cantidad']}{ph}")
+        for nombre, v in r.duraciones.items():
+            print(f"  {nombre}: promedio {fmt(v['promedio_s'])}, mín {fmt(v['min_s'])}, "
+                  f"máx {fmt(v['max_s'])} ({v['cantidad']} casos)")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Monitor visual de pesca para Eterspire (solo lectura)")
     parser.add_argument("--probar", metavar="RUTA", help="analizar una imagen o carpeta de imágenes, sin interfaz")
+    parser.add_argument("--estadisticas", metavar="DIAS", nargs="?", const=1.0, type=float,
+                        help="mostrar el resumen de los últimos DIAS días (por defecto 1)")
     args = parser.parse_args()
 
     configurar_logging()
@@ -92,6 +128,8 @@ def main() -> int:
 
     if args.probar:
         return modo_prueba(args.probar, cfg)
+    if args.estadisticas is not None:
+        return modo_estadisticas(args.estadisticas)
 
     from app.gui import App
     App(cfg).ejecutar()

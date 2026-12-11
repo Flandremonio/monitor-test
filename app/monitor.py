@@ -19,6 +19,7 @@ import numpy as np
 from . import captura
 from .config import Config
 from .notificaciones import Notificador
+from .registrador import Registrador
 from .vision import Analizador, ResultadoAnalisis
 
 log = logging.getLogger(__name__)
@@ -47,14 +48,17 @@ class Instantanea:
     ms_captura: float = 0.0
     ms_analisis: float = 0.0
     avisos: list[str] = field(default_factory=list)
+    estadisticas: dict | None = None      # resumen de la pesca de hoy (ver estadisticas.py)
 
 
 class Monitor:
-    def __init__(self, cfg: Config, notificador: Notificador, analizador: Analizador | None = None):
+    def __init__(self, cfg: Config, notificador: Notificador, analizador: Analizador | None = None,
+                 registrador: Registrador | None = None):
         self._cfg = cfg.copia()
         self._lock_cfg = threading.Lock()
         self.notificador = notificador
         self.analizador = analizador or Analizador()
+        self.registrador = registrador
         self.cola: "queue.Queue[Instantanea]" = queue.Queue(maxsize=1)
 
         self._hilo: threading.Thread | None = None
@@ -121,11 +125,16 @@ class Monitor:
             pass
 
     def _bucle_seguro(self) -> None:
+        if self.registrador:
+            self.registrador.iniciar()
         try:
             self._bucle()
         except Exception:
             log.exception("Error inesperado en el hilo de monitoreo")
             self._publicar(Instantanea(Estado.ERROR, "Error inesperado (ver logs/monitor.log)"))
+        finally:
+            if self.registrador:
+                self.registrador.detener()
 
     def _bucle(self) -> None:
         capturador: captura.Capturador | None = None
@@ -156,6 +165,8 @@ class Monitor:
                     self._miniatura_prev = None
                 frame = capturador.capturar()
             except captura.VentanaNoDisponible as e:
+                if self.registrador:
+                    self.registrador.ventana_perdida(str(e))
                 if capturador:
                     capturador.cerrar()
                 capturador = None
@@ -164,6 +175,8 @@ class Monitor:
                 self._parar.wait(2.0)
                 continue
             except captura.ErrorCaptura as e:
+                if self.registrador:
+                    self.registrador.error_captura(str(e))
                 if capturador:
                     capturador.cerrar()
                 capturador = None
@@ -180,6 +193,9 @@ class Monitor:
                 frame = cv2.resize(frame, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
             with self._lock_frame:
                 self._ultimo_frame = frame
+            if self.registrador:
+                self.registrador.frames_confirmacion = max(1, int(cfg.frames_confirmacion))
+                self.registrador.ventana_encontrada(capturador.descripcion(), frame.shape[1], frame.shape[0])
 
             avisos = []
             if isinstance(capturador, captura.CapturaPantalla) and capturador.fraccion_tapada > 0.2:
@@ -203,8 +219,10 @@ class Monitor:
             if res.hay_algo:
                 self._ultima_deteccion = datetime.now()
 
-            # -------- máquina de estados con confirmación
+            # -------- máquina de estados con confirmación + registro en la base de datos
             self._procesar_estado(self._estado_crudo(res), cfg)
+            if self.registrador:
+                self.registrador.procesar(res, frame.shape[1], frame.shape[0])
 
             preview = Analizador.dibujar(frame, res)
             self._publicar(Instantanea(
@@ -218,6 +236,7 @@ class Monitor:
                 ms_captura=t_cap,
                 ms_analisis=0.0 if sin_cambios else res.ms,
                 avisos=avisos,
+                estadisticas=self.registrador.resumen_hoy() if self.registrador else None,
             ))
 
             # -------- diagnóstico cada 30 s
