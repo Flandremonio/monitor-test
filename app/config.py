@@ -68,6 +68,11 @@ class Config:
     avisar_spot_nuevo: bool = True
     avisar_interaccion: bool = True
     registrar_estadisticas: bool = True   # guarda eventos en datos/eterspire.db (se lee al abrir el programa)
+    guardar_capturas: bool = True         # capturas del juego para aprender (datos/capturas/)
+    capturas_intervalo_min_s: float = 10.0  # mínimo de segundos entre dos capturas
+    capturas_umbral_cambio: float = 5.0   # cuánto tiene que cambiar la escena (más bajo = más capturas)
+    capturas_limite_gb: float = 5.0       # tope de espacio por sesión
+    capturas_calidad_jpg: int = 85
     detectores: dict = field(default_factory=_detectores_por_defecto)
 
     # ---------- persistencia ----------

@@ -93,6 +93,22 @@ tardás en encontrar el siguiente.
 - Para desactivar el registro: `"registrar_estadisticas": false` en `config.json`.
 - Pruebas automáticas: `py -m unittest discover -s tests -v`
 
+## 3c. Capturas para aprender el juego
+
+Mientras el monitoreo está activo, la herramienta guarda **capturas de la ventana del juego** (nunca
+del resto del escritorio) en `datos/capturas/AAAA-MM-DD/`, para que Claude aprenda cómo es el juego:
+NPCs, lugares, misiones, menús e interfaz. Lo aprendido queda en `docs/JUEGO.md`.
+
+- **Solo cuando cambia la escena** (se abre un menú, el mapa, cambiás de zona), con un mínimo de
+  10 segundos entre capturas. Si la pantalla está quieta, no guarda nada.
+- Descarta escenas casi iguales a alguna de las últimas 30 guardadas.
+- Tope de **5 GB por sesión** (`capturas_limite_gb` en `config.json`). Cada captura pesa ~150–250 KB.
+- **Después del análisis** Claude anota las capturas en `datos/capturas/analizadas.txt` y la
+  herramienta las borra al abrirse (o con el botón **Borrar analizadas**). Solo borra archivos de esa carpeta.
+- Se puede apagar con la casilla **"Guardar capturas para aprender el juego"**.
+- Ajustes en `config.json`: `capturas_intervalo_min_s`, `capturas_umbral_cambio` (más bajo = más
+  capturas), `capturas_calidad_jpg`.
+
 ## 4. Arquitectura
 
 ```
@@ -107,6 +123,7 @@ app/
   base_datos.py          DATOS: SQLite, migraciones aditivas, respaldos, eventos inmutables
   registrador.py         convierte detecciones en eventos (aparece/desaparece) y los guarda
   estadisticas.py        períodos de actividad y métricas, calculadas desde los eventos
+  capturas.py            capturas por cambio de escena + borrado de las ya analizadas
   version.py             versión de la herramienta
 definiciones/
   actividades.json       qué cuenta como cada actividad (señales, corte de inactividad, métricas)

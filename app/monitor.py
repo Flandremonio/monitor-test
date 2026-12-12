@@ -20,6 +20,7 @@ from . import captura
 from .config import Config
 from .notificaciones import Notificador
 from .registrador import Registrador
+from .capturas import GuardadorCapturas
 from .vision import Analizador, ResultadoAnalisis
 
 log = logging.getLogger(__name__)
@@ -49,16 +50,19 @@ class Instantanea:
     ms_analisis: float = 0.0
     avisos: list[str] = field(default_factory=list)
     estadisticas: dict | None = None      # resumen de la pesca de hoy (ver estadisticas.py)
+    capturas_sesion: int = 0
+    capturas_mb: float = 0.0
 
 
 class Monitor:
     def __init__(self, cfg: Config, notificador: Notificador, analizador: Analizador | None = None,
-                 registrador: Registrador | None = None):
+                 registrador: Registrador | None = None, capturas: GuardadorCapturas | None = None):
         self._cfg = cfg.copia()
         self._lock_cfg = threading.Lock()
         self.notificador = notificador
         self.analizador = analizador or Analizador()
         self.registrador = registrador
+        self.capturas = capturas
         self.cola: "queue.Queue[Instantanea]" = queue.Queue(maxsize=1)
 
         self._hilo: threading.Thread | None = None
@@ -127,6 +131,8 @@ class Monitor:
     def _bucle_seguro(self) -> None:
         if self.registrador:
             self.registrador.iniciar()
+        if self.capturas:
+            self.capturas.nueva_sesion()
         try:
             self._bucle()
         except Exception:
@@ -196,6 +202,11 @@ class Monitor:
             if self.registrador:
                 self.registrador.frames_confirmacion = max(1, int(cfg.frames_confirmacion))
                 self.registrador.ventana_encontrada(capturador.descripcion(), frame.shape[1], frame.shape[0])
+            if self.capturas and capturador.nombre != "archivo":
+                try:
+                    self.capturas.procesar(frame, cfg)
+                except Exception:
+                    log.exception("Error guardando captura (el monitoreo sigue)")
 
             avisos = []
             if isinstance(capturador, captura.CapturaPantalla) and capturador.fraccion_tapada > 0.2:
@@ -237,6 +248,8 @@ class Monitor:
                 ms_analisis=0.0 if sin_cambios else res.ms,
                 avisos=avisos,
                 estadisticas=self.registrador.resumen_hoy() if self.registrador else None,
+                capturas_sesion=self.capturas.capturas_sesion if self.capturas else 0,
+                capturas_mb=self.capturas.bytes_sesion / 1024 ** 2 if self.capturas else 0.0,
             ))
 
             # -------- diagnóstico cada 30 s

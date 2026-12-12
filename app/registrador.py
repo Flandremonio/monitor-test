@@ -68,6 +68,11 @@ class Registrador:
     def _evento(self, tipo: str, datos: dict | None = None, ts: float | None = None) -> None:
         self._seguro(self.bd.registrar_evento, tipo, datos, self.sesion_id, ts)
 
+    def evento_externo(self, tipo: str, datos: dict | None = None) -> None:
+        """Para que otros módulos (p. ej. capturas) registren eventos en la sesión actual."""
+        if self.sesion_id is not None:
+            self._evento(tipo, datos)
+
     # ------------------------------------------------------------------ ciclo de vida
     def iniciar(self) -> None:
         if not self.activo:

@@ -19,6 +19,7 @@ from PIL import Image, ImageTk
 
 from . import captura, estadisticas
 from .base_datos import BaseDatos
+from .capturas import CARPETA_CAPTURAS, GuardadorCapturas, borrar_analizadas, resumen_carpeta
 from .config import CARPETA_LOGS, CARPETA_PLANTILLAS, DETECTORES, Config
 from .monitor import Estado, Instantanea, Monitor
 from .notificaciones import Notificador
@@ -65,7 +66,8 @@ class App:
 
         self.notificador = Notificador()
         self.registrador = self._crear_registrador()
-        self.monitor = Monitor(cfg, self.notificador, registrador=self.registrador)
+        self.capturas = self._crear_guardador()
+        self.monitor = Monitor(cfg, self.notificador, registrador=self.registrador, capturas=self.capturas)
 
         self.cola_logs: queue.Queue = queue.Queue()
         self._handler = ColaLogHandler(self.cola_logs)
@@ -93,6 +95,14 @@ class App:
             return Registrador(BaseDatos(), self.cfg.frames_confirmacion)
         except Exception:
             log.exception("No se pudo abrir la base de datos; el monitor funciona igual, sin estadísticas")
+            return None
+
+    def _crear_guardador(self) -> GuardadorCapturas | None:
+        try:
+            reg = self.registrador.evento_externo if self.registrador else None
+            return GuardadorCapturas(registrar_evento=reg)
+        except Exception:
+            log.exception("No se pudo preparar la carpeta de capturas; el monitor funciona igual")
             return None
 
     # ================================================================== construcción
@@ -167,7 +177,8 @@ class App:
         self.valores = {}
         filas = [("captura", "Captura:"), ("spot", "Icono de pesca:"), ("interaccion", "Tecla de interacción:"),
                  ("agotado", "Mensaje de agotado:"), ("ultima", "Última detección:"),
-                 ("rend", "Rendimiento:"), ("detalle", "Detalle:"), ("stats", "Pesca de hoy:")]
+                 ("rend", "Rendimiento:"), ("detalle", "Detalle:"), ("stats", "Pesca de hoy:"),
+                 ("capturas", "Capturas del juego:")]
         for i, (k, t) in enumerate(filas, start=1):
             ttk.Label(f, text=t).grid(row=i, column=0, sticky="nw")
             v = tk.Label(f, text="—", anchor="w", justify="left", wraplength=250)
@@ -251,7 +262,8 @@ class App:
                     ("parpadear_ventana", "Parpadear en la barra de tareas"),
                     ("avisar_spot_nuevo", "Avisar cuando aparece un spot"),
                     ("avisar_interaccion", "Avisar cuando aparece la tecla F"),
-                    ("requerir_okay_para_agotado", "Confirmar 'agotado' con el botón Okay")]
+                    ("requerir_okay_para_agotado", "Confirmar 'agotado' con el botón Okay"),
+                    ("guardar_capturas", "Guardar capturas para aprender el juego")]
         for i, (k, t) in enumerate(opciones):
             v = tk.BooleanVar(value=getattr(self.cfg, k))
             ttk.Checkbutton(f, text=t, variable=v, command=self._aplicar) \
@@ -263,6 +275,10 @@ class App:
         ttk.Button(bf, text="💾 Guardar configuración", command=self._guardar).pack(side="left")
         ttk.Button(bf, text="Plantillas", command=lambda: self._abrir(CARPETA_PLANTILLAS)).pack(side="left", padx=2)
         ttk.Button(bf, text="Logs", command=lambda: self._abrir(CARPETA_LOGS)).pack(side="left")
+        bf2 = ttk.Frame(f)
+        bf2.grid(row=11, column=0, columnspan=3, sticky="ew", pady=(4, 0))
+        ttk.Button(bf2, text="📷 Carpeta de capturas", command=lambda: self._abrir(CARPETA_CAPTURAS)).pack(side="left")
+        ttk.Button(bf2, text="Borrar analizadas", command=self._borrar_analizadas).pack(side="left", padx=2)
         self._actualizar_etiquetas()
 
     # ================================================================== configuración
@@ -485,6 +501,12 @@ class App:
         v["detalle"].config(text=inst.detalle or "—")
         self.lbl_avisos.config(text="\n".join(inst.avisos))
         self._mostrar_estadisticas(inst.estadisticas)
+        if self.capturas is not None:
+            if not self.cfg.guardar_capturas:
+                txt = "desactivadas"
+            else:
+                txt = f"{inst.capturas_sesion} en esta sesión ({inst.capturas_mb:.1f} MB)"
+            self.valores["capturas"].config(text=txt)
 
         if inst.preview is not None:
             rgb = cv2.cvtColor(inst.preview, cv2.COLOR_BGR2RGB)
@@ -516,6 +538,15 @@ class App:
         if est.get("estado") == "provisoria":
             lineas.append("(datos provisorios: la definición de 'pesca' todavía se está ajustando)")
         self.valores["stats"].config(text="\n".join(lineas))
+
+    def _borrar_analizadas(self) -> None:
+        try:
+            n = borrar_analizadas()
+            total, bytes_ = resumen_carpeta()
+            log.info("Capturas analizadas borradas: %d. Quedan %d (%.1f MB) sin analizar.",
+                     n, total, bytes_ / 1024 ** 2)
+        except Exception:
+            log.exception("No se pudieron borrar las capturas analizadas")
 
     # ================================================================== otros
     def _registrar_hwnd(self) -> None:

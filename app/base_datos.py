@@ -100,6 +100,7 @@ TIPOS_BASE: dict[str, tuple[str, str]] = {
     "interaccion_aparecio":   ("pesca", "Apareció la tecla F junto a un spot (datos: score)"),
     "interaccion_desaparecio": ("pesca", "Desapareció la tecla F"),
     "spot_agotado":           ("pesca", "Apareció el cartel 'ran out of fish' (datos: score)"),
+    "captura_guardada":       ("aprendizaje", "Se guardó una captura del juego para analizar (datos: archivo, kb)"),
 }
 
 
