@@ -399,13 +399,19 @@ class CapturaWGC(Capturador):
         self._hilo.start()
 
     def _crear_sesion(self, sin_borde: bool):
+        import inspect
+
         from windows_capture import WindowsCapture
-        cap = WindowsCapture(
-            cursor_capture=False,
-            draw_border=False if sin_borde else None,
-            monitor_index=None,
-            window_name=self.ventana.titulo,
-        )
+        kwargs = dict(cursor_capture=False, draw_border=False if sin_borde else None, monitor_index=None)
+        try:
+            parametros = inspect.signature(WindowsCapture.__init__).parameters
+        except (TypeError, ValueError):
+            parametros = {}
+        if "window_hwnd" in parametros:          # identificar la ventana exacta por su handle
+            kwargs["window_hwnd"] = self.ventana.hwnd
+        else:                                    # versiones que solo aceptan el título
+            kwargs["window_name"] = self.ventana.titulo
+        cap = WindowsCapture(**kwargs)
 
         @cap.event
         def on_frame_arrived(frame, capture_control):
@@ -453,10 +459,17 @@ class CapturaWGC(Capturador):
                 raise ErrorCaptura(f"WGC no entregó imágenes ({self._error or 'sin frames'})")
             time.sleep(0.05)
 
+        # Verificación: el frame tiene que tener el tamaño de NUESTRA ventana. Si WGC eligió
+        # otra ventana con un título parecido, se descarta y 'auto' pasa al método siguiente.
+        wl, wt, wr, wb = _limites_visibles_ventana(self.ventana.hwnd)
+        ancho_esp, alto_esp = wr - wl, wb - wt
+        if ancho_esp > 0 and alto_esp > 0 and (abs(img.shape[1] - ancho_esp) > 24 or abs(img.shape[0] - alto_esp) > 24):
+            raise ErrorCaptura(f"WGC está capturando otra ventana ({img.shape[1]}x{img.shape[0]} en vez de "
+                               f"{ancho_esp}x{alto_esp}); se descarta")
+
         # WGC captura la ventana entera: recortamos al área de juego
         try:
             cx, cy, cw, ch = rect_cliente_en_pantalla(self.ventana.hwnd)
-            wl, wt, _, _ = _limites_visibles_ventana(self.ventana.hwnd)
             ox, oy = max(0, cx - wl), max(0, cy - wt)
             recorte = img[oy:oy + ch, ox:ox + cw]
             if recorte.size:

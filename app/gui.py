@@ -60,7 +60,7 @@ class App:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.root = tk.Tk()
-        self.root.title("Monitor de pesca · Eterspire (solo lectura)")
+        self.root.title("Monitor de pesca (solo lectura)")  # sin la palabra del juego: si no, WGC puede capturar esta ventana
         self.root.minsize(1100, 720)
 
         self.notificador = Notificador()
